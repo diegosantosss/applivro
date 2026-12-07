@@ -8,6 +8,7 @@ import { bookFields, mergeBook } from '../cloud-fields.js';
 const prefix = 'edna/';
 const maxPdf = 150 * 1024 * 1024;
 const maxAge = 180 * 24 * 3600;
+const renewWithin = 90 * 24 * 3600;
 const cookieName = '__Host-edna';
 const idPattern = /^[a-f0-9]{64}$/;
 const settings = { access: 'private', addRandomSuffix: false };
@@ -16,11 +17,20 @@ const bookPath = id => prefix + 'books/' + id + '.json';
 const digest = value => createHash('sha256').update(value).digest();
 const signature = (password, expiry) => createHmac('sha256', password).update('edna-library:' + expiry).digest('hex');
 
-function authorized(cookie, password) {
+function sessionExpiry(cookie, password, now) {
   const session = cookie?.split('; ').find(part => part.startsWith(cookieName + '='));
   const match = session?.slice(cookieName.length + 1).match(/^(\d{10})\.([a-f0-9]{64})$/);
-  return Boolean(match && Number(match[1]) > Date.now() / 1000 &&
-    timingSafeEqual(Buffer.from(match[2], 'hex'), Buffer.from(signature(password, match[1]), 'hex')));
+  if (!match || Number(match[1]) <= now ||
+      !timingSafeEqual(Buffer.from(match[2], 'hex'), Buffer.from(signature(password, match[1]), 'hex'))) {
+    return null;
+  }
+  return Number(match[1]);
+}
+
+function rememberDevice(res, password, now) {
+  const expiry = now + maxAge;
+  res.setHeader('Set-Cookie', cookieName + '=' + expiry + '.' + signature(password, expiry) +
+    '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + maxAge);
 }
 
 async function readBook(path) {
@@ -92,20 +102,23 @@ export default async function handler(req, res) {
     return res.status(403).end();
   }
 
+  const now = Math.floor(Date.now() / 1000);
   if (post && action === 'login') {
     if (typeof body?.password !== 'string' || body.password.length > 128 ||
         !timingSafeEqual(digest(body.password), digest(password))) {
       return res.status(401).json({ error: 'Senha incorreta.' });
     }
-    const expiry = Math.floor(Date.now() / 1000) + maxAge;
-    res.setHeader('Set-Cookie', cookieName + '=' + expiry + '.' + signature(password, expiry) +
-      '; Path=/; HttpOnly; Secure; SameSite=Strict; Max-Age=' + maxAge);
+    rememberDevice(res, password, now);
     return res.json({ ok: true });
   }
 
-  if (!authorized(req.headers.cookie, password)) return res.status(401).json({ error: 'Entre para sincronizar.' });
+  const expiry = sessionExpiry(req.headers.cookie, password, now);
+  if (expiry === null) return res.status(401).json({ error: 'Entre para sincronizar.' });
   try {
-    if (req.method === 'GET' && action === 'list') return res.json(await listBooks());
+    if (req.method === 'GET' && action === 'list') {
+      if (expiry - now <= renewWithin) rememberDevice(res, password, now);
+      return res.json(await listBooks());
+    }
     if (typeof id !== 'string' || !idPattern.test(id)) return res.status(400).end();
 
     if (post && action === 'upload') {
