@@ -63,6 +63,7 @@ async function libraryRequest(action, id, data) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(data),
+      keepalive: action === 'update' && data.note.length < 10000,
     } : {}),
   });
   if (!response.ok) {
@@ -114,6 +115,7 @@ const pendingBooks = new Set();
 function queueSync(id) {
   if (id) pendingBooks.add(id);
   else refreshPending = true;
+  if (unlockForm.hidden && navigator.onLine) syncStatus.textContent = 'Sincronizando…';
   clearTimeout(syncTimer);
   syncTimer = setTimeout(runSync, id ? 650 : 0);
 }
@@ -131,7 +133,7 @@ function runSync() {
       syncStatus.textContent = 'Use a mesma senha nos dois aparelhos.';
     } else {
       syncStatus.textContent = navigator.onLine
-        ? error.message
+        ? (error instanceof TypeError ? 'Falha na conexão. As alterações ficaram salvas neste aparelho.' : error.message)
         : 'Sem internet. As alterações deste aparelho serão enviadas quando a conexão voltar.';
     }
   }).finally(() => {
@@ -255,7 +257,7 @@ async function importBook(file) {
 async function openBook(book) {
   const request = ++opening;
   report('Abrindo o livro…');
-  if (syncing) await syncing;
+  if (book.cloud && syncing) await Promise.race([syncing, new Promise(resolve => setTimeout(resolve, 800))]);
   book = await storage('readonly', books => books.get(book.id)) ?? book;
   Object.assign(book, bookFields(book));
   let file = await storage('readonly', (_, files) => files.get(book.id));
@@ -402,6 +404,8 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorke
 listBooks().catch(() => report('Não foi possível abrir o armazenamento deste navegador.'));
 queueSync();
 window.addEventListener('online', () => queueSync());
+window.addEventListener('focus', () => queueSync());
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') queueSync();
+  else runSync();
 });
