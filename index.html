@@ -19,6 +19,11 @@
 <div class="art" aria-hidden="true"><div class="book-cover"><span>PÁGINA DA EDNA</span><b>Entre<br>páginas</b><span>✳</span></div></div>
 </div>
 <div class="shelf"><h2>Meus livros</h2><button id="add" class="primary">＋ Adicionar PDF</button></div>
+<form id="unlock" hidden>
+<label for="library-password">Senha da biblioteca</label>
+<div><input id="library-password" type="password" autocomplete="current-password" autocapitalize="none" required maxlength="128"><button id="unlock-button" class="primary">Entrar</button></div>
+</form>
+<p id="sync-status" role="status"></p>
 <div id="books"></div>
 </section>
 <section id="reader" hidden>
@@ -35,7 +40,7 @@
 <p id="status" role="status"></p>
 </main>
 <input id="file" type="file" accept="application/pdf,.pdf" hidden>
-<dialog id="notes"><form method="dialog"><h2>Minhas notas</h2><p id="notes-page"></p><label for="note-text">O que você quer lembrar?</label><textarea id="note-text" rows="7"></textarea><button id="notes-save" class="primary" value="save">Salvar nota</button><button class="quiet" value="cancel">Fechar</button></form></dialog>
-<dialog id="install-help"><form method="dialog"><h2>Na tela de início</h2><p>No iPhone, abra no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início. Abra pelo novo ícone antes de importar o PDF.</p><p>No Android, abra o menu do Chrome e escolha Instalar app ou Adicionar à tela inicial.</p><button class="primary">Entendi</button></form></dialog>
+<dialog id="notes"><form method="dialog"><h2>Minhas notas</h2><p id="notes-page"></p><label for="note-text">O que você quer lembrar?</label><textarea id="note-text" rows="7" maxlength="100000"></textarea><button id="notes-save" class="primary" value="save">Salvar nota</button><button class="quiet" value="cancel">Fechar</button></form></dialog>
+<dialog id="install-help"><form method="dialog"><h2>Na tela de início</h2><p>No iPhone, abra no Safari, toque em Compartilhar e escolha Adicionar à Tela de Início. Abra pelo novo ícone e entre com a senha da biblioteca.</p><p>No Android, abra o menu do Chrome e escolha Instalar app ou Adicionar à tela inicial.</p><button class="primary">Entendi</button></form></dialog>
 <script type="module" src="/app.js"></script>
 </body></html>

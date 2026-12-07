@@ -1,6 +1,8 @@
 import './style.css';
 import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { upload } from '@vercel/blob/client';
+import { bookFields, mergeBook } from './cloud-fields.js';
 
 GlobalWorkerOptions.workerSrc = worker;
 const el = id => document.getElementById(id);
@@ -10,6 +12,8 @@ const canvas = el('page');
 const picker = el('file');
 const status = el('status');
 const notes = el('notes');
+const syncStatus = el('sync-status');
+const unlockForm = el('unlock');
 let active;
 let renderTask;
 let renderId = 0;
@@ -36,8 +40,150 @@ async function storage(mode, operation) {
     transaction.onerror = () => reject(transaction.error);
   });
 }
-const save = book => storage('readwrite', books => books.put(book));
+async function save(book) {
+  let saved;
+  await storage('readwrite', books => {
+    const request = books.get(book.id);
+    request.onsuccess = () => {
+      saved = request.result ? mergeBook(request.result, book) : book;
+      if (book.cloud) saved.cloud = true;
+      books.put(saved);
+    };
+  });
+  return saved;
+}
 function report(message) { status.textContent = message; }
+
+const libraryUrl = (action, id) => '/api/library?action=' + action + (id ? '&id=' + id : '');
+
+async function libraryRequest(action, id, data) {
+  const response = await fetch(libraryUrl(action, id), {
+    cache: 'no-store',
+    ...(data ? {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    } : {}),
+  });
+  if (!response.ok) {
+    const detail = await response.json().catch(() => ({}));
+    throw Object.assign(new Error(detail.error || 'Não foi possível sincronizar.'), { status: response.status });
+  }
+  return action === 'pdf' ? response.blob() : response.json();
+}
+
+async function publishBook(book, remote) {
+  const fields = bookFields(book);
+  if (remote) {
+    if (fields.progressAt <= remote.progressAt && fields.noteAt <= remote.noteAt) return remote;
+    return libraryRequest('update', book.id, fields);
+  }
+  const metadata = { ...fields, title: book.title, author: book.author, pages: book.pages };
+  try {
+    return await libraryRequest('register', book.id, metadata);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+  const file = await storage('readonly', (_, files) => files.get(book.id));
+  if (!file) return null;
+  if (file.size > 150 * 1024 * 1024) {
+    throw new Error('O PDF ficou neste aparelho. O limite por arquivo na nuvem é de 150 MB.');
+  }
+  try {
+    await upload('edna/pdf/' + book.id + '.pdf', file.slice(0, file.size, 'application/pdf'), {
+      access: 'private',
+      handleUploadUrl: libraryUrl('upload', book.id),
+      multipart: file.size > 10 * 1024 * 1024,
+    });
+  } catch (uploadError) {
+    // Another device can finish uploading the same file first.
+    try {
+      return await libraryRequest('register', book.id, metadata);
+    } catch {
+      throw uploadError;
+    }
+  }
+  return libraryRequest('register', book.id, metadata);
+}
+
+let syncTimer;
+let syncing;
+let refreshPending = false;
+const pendingBooks = new Set();
+
+function queueSync(id) {
+  if (id) pendingBooks.add(id);
+  else refreshPending = true;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(runSync, id ? 650 : 0);
+}
+
+function runSync() {
+  if (syncing) return syncing;
+  if (!refreshPending && !pendingBooks.size) return;
+  const refresh = refreshPending;
+  const ids = [...pendingBooks];
+  refreshPending = false;
+  pendingBooks.clear();
+  syncing = syncBooks(refresh, ids).catch(error => {
+    if (error.status === 401) {
+      unlockForm.hidden = false;
+      syncStatus.textContent = 'Use a mesma senha nos dois aparelhos.';
+    } else {
+      syncStatus.textContent = navigator.onLine
+        ? error.message
+        : 'Sem internet. As alterações deste aparelho serão enviadas quando a conexão voltar.';
+    }
+  }).finally(() => {
+    syncing = undefined;
+    if (refreshPending || pendingBooks.size) runSync();
+  });
+  return syncing;
+}
+
+async function syncBooks(refresh, ids) {
+  const local = await storage('readonly', books => books.getAll());
+  const registered = refresh || local.some(book => ids.includes(book.id) && !book.cloud)
+    ? await libraryRequest('list') : null;
+  const remote = new Map((registered ?? []).map(book => [book.id, book]));
+  unlockForm.hidden = true;
+  syncStatus.textContent = 'Sincronizando…';
+  let problem;
+  if (registered) {
+    for (const book of registered) await save({ ...book, cloud: true });
+  }
+  for (const book of local) {
+    if (!refresh && !ids.includes(book.id)) continue;
+    try {
+      const synced = registered
+        ? await publishBook(book, remote.get(book.id))
+        : await libraryRequest('update', book.id, bookFields(book));
+      if (synced) await save({ ...synced, cloud: true });
+    } catch (error) {
+      if (error.status === 401) throw error;
+      problem ??= error;
+    }
+  }
+  await listBooks();
+  if (problem) throw problem;
+  syncStatus.textContent = 'Biblioteca sincronizada';
+}
+
+unlockForm.onsubmit = async event => {
+  event.preventDefault();
+  const button = el('unlock-button');
+  button.disabled = true;
+  try {
+    await libraryRequest('login', null, { password: el('library-password').value.trim() });
+    unlockForm.reset();
+    unlockForm.hidden = true;
+    queueSync();
+  } catch (error) {
+    syncStatus.textContent = error.message;
+  } finally {
+    button.disabled = false;
+  }
+};
 
 async function listBooks() {
   const books = await storage('readonly', store => store.getAll());
@@ -78,6 +224,8 @@ async function importBook(file) {
     const id = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
     const existing = await storage('readonly', books => books.get(id));
     if (existing) {
+      await storage('readwrite', (_, files) => files.put(file, id));
+      queueSync(id);
       await openBook(existing);
       return;
     }
@@ -93,6 +241,7 @@ async function importBook(file) {
     navigator.storage?.persist?.().catch(() => {});
     await listBooks();
     report('Livro adicionado.');
+    queueSync(id);
   } catch (error) {
     report(error.name === 'QuotaExceededError'
       ? 'Não há espaço suficiente neste aparelho.'
@@ -106,7 +255,14 @@ async function importBook(file) {
 async function openBook(book) {
   const request = ++opening;
   report('Abrindo o livro…');
-  const file = await storage('readonly', (_, files) => files.get(book.id));
+  if (syncing) await syncing;
+  book = await storage('readonly', books => books.get(book.id)) ?? book;
+  Object.assign(book, bookFields(book));
+  let file = await storage('readonly', (_, files) => files.get(book.id));
+  if (!file && book.cloud) {
+    file = await libraryRequest('pdf', book.id);
+    await storage('readwrite', (_, files) => files.put(file, book.id)).catch(() => {});
+  }
   if (!file) throw new Error('O arquivo precisa ser importado novamente.');
   const pdf = await getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise;
   if (request !== opening) {
@@ -151,13 +307,17 @@ async function showPage(number) {
   }
   if (id !== renderId) return;
   const book = current.book;
+  const changed = book.page !== pageNumber || !book.started;
   book.page = pageNumber;
   book.started = true;
-  book.updated = Date.now();
   el('number').value = pageNumber;
   el('prev').disabled = pageNumber === 1;
   el('next').disabled = pageNumber === current.pdf.numPages;
-  await save(book);
+  if (changed) {
+    book.progressAt = book.updated = Math.max(Date.now(), (book.progressAt ?? 0) + 1);
+    await save(book);
+    queueSync(book.id);
+  }
   const content = await page.getTextContent();
   if (id === renderId) el('page-text').textContent = content.items.map(item => item.str).join(' ');
 }
@@ -174,6 +334,7 @@ async function back() {
   await current?.pdf.destroy();
   await listBooks();
   report('');
+  queueSync();
 }
 function navigate(number) {
   showPage(number).catch(() => report('Não foi possível abrir esta página.'));
@@ -195,8 +356,12 @@ el('jump').onsubmit = event => {
   event.preventDefault();
   navigate(el('number').valueAsNumber);
 };
-el('notes-open').onclick = () => {
-  const { book } = active;
+el('notes-open').onclick = async () => {
+  const current = active;
+  const { book } = current;
+  const latest = await storage('readonly', books => books.get(book.id)).catch(() => book);
+  if (active !== current) return;
+  Object.assign(book, { note: latest.note, notePage: latest.notePage, noteAt: bookFields(latest).noteAt });
   el('note-text').value = book.note;
   el('notes-page').textContent = book.notePage ? 'Última anotação na página ' + book.notePage : 'Página atual: ' + book.page;
   notes.showModal();
@@ -207,8 +372,11 @@ el('notes-save').onclick = async event => {
   const note = el('note-text').value;
   event.target.disabled = true;
   try {
-    await save({ ...book, note, notePage: book.page });
-    Object.assign(book, { note, notePage: book.page });
+    const noteAt = Math.max(Date.now(), (book.noteAt ?? 0) + 1);
+    const change = { note, notePage: book.page, noteAt };
+    await save({ ...book, ...change, updated: noteAt });
+    Object.assign(book, change);
+    queueSync(book.id);
     notes.close();
     report('Nota salva.');
   } catch {
@@ -232,3 +400,8 @@ el('install').onclick = async () => {
 if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) el('install').hidden = true;
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});
 listBooks().catch(() => report('Não foi possível abrir o armazenamento deste navegador.'));
+queueSync();
+window.addEventListener('online', () => queueSync());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') queueSync();
+});

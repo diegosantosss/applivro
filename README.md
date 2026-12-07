@@ -1,15 +1,15 @@
 # Página da Edna
 
-Biblioteca pessoal em português com leitor de PDF, retomada automática de página e uma nota editável por livro. O PDF e os dados ficam no IndexedDB do navegador, dentro do próprio aparelho.
+Biblioteca pessoal em português com leitor de PDF, retomada automática de página e uma nota editável por livro. A biblioteca, a última página e as notas são sincronizadas após entrar com a mesma senha no computador e no celular.
 
 ## Usar
 
-1. Abra o site no celular. No iPhone, use Safari → Compartilhar → Adicionar à Tela de Início.
-2. Abra pelo ícone recém-criado e toque em **Adicionar PDF**. Escolha o livro no app Arquivos.
-3. Para acrescentar livros, repita o passo 2. Cada arquivo tem seu próprio progresso e sua própria nota. Reimportar o mesmo arquivo preserva os dados.
+1. Abra o site. No iPhone, use Safari → Compartilhar → Adicionar à Tela de Início e abra pelo novo ícone.
+2. Entre com a senha. Para enviar os PDFs e as anotações já salvos, entre primeiro pelo mesmo navegador em que foram adicionados.
+3. Toque em **Adicionar PDF** para acrescentar um livro. Aguarde **Biblioteca sincronizada** antes de fechar a página.
 
-Para ler offline, abra o site conectado pelo menos uma vez para baixar os recursos do leitor. Usar outro aparelho ou limpar os dados do site exige importar os PDFs novamente. As anotações e os marcadores são locais.
+Os PDFs já abertos neste aparelho ficam disponíveis offline. Ao retomar a conexão, o aplicativo envia as alterações locais. O limite de envio é de 150 MB por PDF.
 
 ## Desenvolvimento
 
-`npm ci`, `npm run dev` e `npm run build`. Na Vercel, importe este repositório como Vite. A pasta de saída é `dist`.
+Use `npm ci` e `npm run build`. Na Vercel, o projeto usa o preset Vite e a pasta de saída `dist`. Vincule um armazenamento Vercel Blob privado com a variável `BLOB_READ_WRITE_TOKEN` e configure uma senha forte na variável de servidor `EDNA_LIBRARY_PASSWORD`. Para testar a API em desenvolvimento, use `vercel dev` com as duas variáveis configuradas nesse ambiente.

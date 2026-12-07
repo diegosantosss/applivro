@@ -44,4 +44,10 @@ dialog::backdrop{background:#24231f80}
 textarea{display:block;width:100%;margin:10px 0 14px;resize:vertical}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #status{color:#743d30}
+#sync-status{font-size:.89rem;color:var(--muted);margin:0 0 12px}
+#sync-status:empty{display:none}
+#unlock{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;background:#fffcf6}
+#unlock label{display:block;margin-bottom:8px}
+#unlock div{display:flex;gap:8px;max-width:460px}
+#unlock input{flex:1;min-width:0}
 @media(max-width:560px){.top{padding:14px}main{padding:0 14px 20px}.hero{min-height:260px;padding:20px 14px 20px 18px;grid-template-columns:1fr auto;gap:6px}.art{min-height:150px}.book-cover{width:91px;padding:12px 7px 12px 12px}.book-cover span{font-size:.48rem}.book-cover b{font-size:1.43rem}.hero h1{font-size:clamp(2.5rem,10vw,4rem)}.intro{font-size:.93rem}.card{align-items:flex-start;flex-direction:column}.card button{width:100%}}
