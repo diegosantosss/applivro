@@ -18,13 +18,18 @@
 <div><p class="eyebrow">BIBLIOTECA PESSOAL</p><h1>Um cantinho<br>para <em>ler.</em></h1><p class="intro">Edna, seus livros e suas anotações têm um lugar só seu.</p></div>
 <div class="art" aria-hidden="true"><div class="book-cover"><span>PÁGINA DA EDNA</span><b>Entre<br>páginas</b><span>✳</span></div></div>
 </div>
-<div class="shelf"><h2>Meus livros</h2><button id="add" class="primary">＋ Adicionar PDF</button></div>
+
 <form id="unlock" hidden>
+<h2>Entre na biblioteca</h2>
 <label for="library-password">Senha da biblioteca</label>
 <div><input id="library-password" type="password" autocomplete="current-password" autocapitalize="none" required maxlength="128"><button id="unlock-button" class="primary">Entrar</button></div>
+<p id="unlock-status" role="status"></p>
 </form>
+<div id="library" hidden>
+<div class="shelf"><h2>Meus livros</h2><button id="add" class="primary">＋ Adicionar PDF</button></div>
 <p id="sync-status" role="status"></p>
 <div id="books"></div>
+</div>
 </section>
 <section id="reader" hidden>
 <div class="reader-head"><button id="back" class="quiet">‹ Biblioteca</button><button id="notes-open" class="quiet">Minhas notas</button></div>

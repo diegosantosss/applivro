@@ -14,6 +14,9 @@ const status = el('status');
 const notes = el('notes');
 const syncStatus = el('sync-status');
 const unlockForm = el('unlock');
+const library = el('library');
+const unlockStatus = el('unlock-status');
+const offlineAccess = 'edna-offline-access';
 let active;
 let renderTask;
 let renderId = 0;
@@ -67,6 +70,7 @@ async function libraryRequest(action, id, data) {
     } : {}),
   });
   if (!response.ok) {
+    if (response.status === 401 && action === 'pdf') queueSync();
     const detail = await response.json().catch(() => ({}));
     throw Object.assign(new Error(detail.error || 'Não foi possível sincronizar.'), { status: response.status });
   }
@@ -107,6 +111,32 @@ async function publishBook(book, remote) {
   return libraryRequest('register', book.id, metadata);
 }
 
+function showLibrary() {
+  unlockForm.hidden = true;
+  unlockStatus.textContent = '';
+  library.hidden = false;
+}
+
+function lockLibrary(message) {
+  library.hidden = true;
+  el('books').replaceChildren();
+  unlockForm.hidden = false;
+  unlockStatus.textContent = message;
+  ++opening;
+  if (notes.open) notes.close();
+  if (active) {
+    const { pdf } = active;
+    active = undefined;
+    renderTask?.cancel();
+    renderTask = undefined;
+    void pdf.destroy().catch(() => {});
+    el('note-text').value = '';
+    reader.hidden = true;
+    home.hidden = false;
+    report('');
+  }
+}
+
 let syncTimer;
 let syncing;
 let refreshPending = false;
@@ -115,7 +145,7 @@ const pendingBooks = new Set();
 function queueSync(id) {
   if (id) pendingBooks.add(id);
   else refreshPending = true;
-  if (unlockForm.hidden && navigator.onLine) syncStatus.textContent = 'Sincronizando…';
+  if (!library.hidden && navigator.onLine) syncStatus.textContent = 'Sincronizando…';
   clearTimeout(syncTimer);
   syncTimer = setTimeout(runSync, id ? 650 : 0);
 }
@@ -129,8 +159,12 @@ function runSync() {
   pendingBooks.clear();
   syncing = syncBooks(refresh, ids).catch(error => {
     if (error.status === 401) {
-      unlockForm.hidden = false;
-      syncStatus.textContent = 'Use a mesma senha nos dois aparelhos.';
+      localStorage.removeItem(offlineAccess);
+      lockLibrary('Use a mesma senha nos dois aparelhos.');
+    } else if (library.hidden) {
+      lockLibrary(navigator.onLine
+        ? 'Não foi possível verificar o acesso. Tente entrar novamente.'
+        : 'Conecte-se à internet para entrar neste aparelho.');
     } else {
       syncStatus.textContent = navigator.onLine
         ? (error instanceof TypeError ? 'Falha na conexão. As alterações ficaram salvas neste aparelho.' : error.message)
@@ -148,7 +182,8 @@ async function syncBooks(refresh, ids) {
   const registered = refresh || local.some(book => ids.includes(book.id) && !book.cloud)
     ? await libraryRequest('list') : null;
   const remote = new Map((registered ?? []).map(book => [book.id, book]));
-  unlockForm.hidden = true;
+  localStorage.setItem(offlineAccess, '1');
+  showLibrary();
   syncStatus.textContent = 'Sincronizando…';
   let problem;
   if (registered) {
@@ -178,10 +213,10 @@ unlockForm.onsubmit = async event => {
   try {
     await libraryRequest('login', null, { password: el('library-password').value.trim() });
     unlockForm.reset();
-    unlockForm.hidden = true;
+    unlockStatus.textContent = 'Abrindo a biblioteca…';
     queueSync();
   } catch (error) {
-    syncStatus.textContent = error.message;
+    unlockStatus.textContent = error.message;
   } finally {
     button.disabled = false;
   }
@@ -189,6 +224,7 @@ unlockForm.onsubmit = async event => {
 
 async function listBooks() {
   const books = await storage('readonly', store => store.getAll());
+  if (library.hidden) return;
   const shelf = el('books');
   shelf.replaceChildren();
   if (!books.length) {
@@ -401,7 +437,10 @@ el('install').onclick = async () => {
 };
 if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) el('install').hidden = true;
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});
-listBooks().catch(() => report('Não foi possível abrir o armazenamento deste navegador.'));
+if (!navigator.onLine && localStorage.getItem(offlineAccess)) {
+  showLibrary();
+  listBooks().catch(() => report('Não foi possível abrir o armazenamento deste navegador.'));
+}
 queueSync();
 window.addEventListener('online', () => queueSync());
 window.addEventListener('focus', () => queueSync());

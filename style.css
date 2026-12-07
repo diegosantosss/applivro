@@ -46,7 +46,10 @@ textarea{display:block;width:100%;margin:10px 0 14px;resize:vertical}
 #status{color:#743d30}
 #sync-status{font-size:.89rem;color:var(--muted);margin:0 0 12px}
 #sync-status:empty{display:none}
-#unlock{border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:10px;background:#fffcf6}
+#unlock{max-width:480px;margin:26px auto 0;border:1px solid var(--line);border-radius:16px;padding:clamp(16px,4vw,26px);background:#fffcf6}
+#unlock h2{margin-bottom:16px}
+#unlock-status{color:#743d30;margin:10px 0 0}
+#unlock-status:empty{display:none}
 #unlock label{display:block;margin-bottom:8px}
 #unlock div{display:flex;gap:8px;max-width:460px}
 #unlock input{flex:1;min-width:0}
