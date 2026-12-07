@@ -18,7 +18,7 @@ const legacySignature = (password, expiry) =>
   createHmac('sha256', password).update('edna-library:' + expiry).digest('hex');
 const signature = (profile, password, expiry) =>
   createHmac('sha256', process.env.BLOB_READ_WRITE_TOKEN)
-    .update(JSON.stringify(['sereno-session', profile, password, expiry])).digest('hex');
+    .update(JSON.stringify(['sereno-session', profile, password, String(expiry)])).digest('hex');
 const matches = (actual, expected) =>
   timingSafeEqual(Buffer.from(actual, 'hex'), Buffer.from(expected, 'hex'));
 
