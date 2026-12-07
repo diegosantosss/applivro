@@ -15,6 +15,7 @@ const notes = el('notes');
 const syncStatus = el('sync-status');
 const unlockForm = el('unlock');
 const library = el('library');
+const signOut = el('sign-out');
 const unlockStatus = el('unlock-status');
 const offlineProfile = 'sereno-offline-profile';
 const covers = {
@@ -136,9 +137,11 @@ function showLibrary() {
   unlockForm.hidden = true;
   unlockStatus.textContent = '';
   library.hidden = false;
+  signOut.hidden = false;
 }
 
 function lockLibrary(message) {
+  signOut.hidden = true;
   library.hidden = true;
   el('books').replaceChildren();
   unlockForm.hidden = false;
@@ -268,9 +271,8 @@ unlockForm.onsubmit = async event => {
   }
 };
 
-el('switch-library').onclick = async event => {
-  const button = event.currentTarget;
-  button.disabled = true;
+signOut.onclick = async () => {
+  signOut.disabled = true;
   leaving = true;
   try {
     await syncing;
@@ -278,11 +280,12 @@ el('switch-library').onclick = async event => {
     localStorage.removeItem(offlineProfile);
     localStorage.removeItem('edna-offline-access');
     lockLibrary('');
+    window.scrollTo(0, 0);
     location.reload();
   } catch {
     leaving = false;
-    button.disabled = false;
-    syncStatus.textContent = 'Conecte-se à internet para trocar de biblioteca.';
+    signOut.disabled = false;
+    report('Conecte-se à internet para sair da biblioteca.');
   }
 };
 

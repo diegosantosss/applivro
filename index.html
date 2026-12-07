@@ -12,7 +12,10 @@
 <title>Sereno</title>
 </head>
 <body>
-<header class="top"><a class="brand" href="#biblioteca"><img src="/sereno-icon-192.png" alt="">Sereno</a><button id="install" class="quiet">Instalar app</button></header>
+<header class="top"><a class="brand" href="#biblioteca"><img src="/sereno-icon-192.png" alt="">Sereno</a><div class="top-actions">
+<button id="install" class="quiet">Instalar app</button>
+<button id="sign-out" class="quiet" type="button" hidden>Sair</button>
+</div></header>
 <main>
 <section id="home">
 <h1 class="sr-only">Sereno</h1>
@@ -26,10 +29,7 @@
 <div class="hero"><img id="library-cover" alt=""></div>
 <div class="shelf">
 <h2 id="library-heading">Meus livros</h2>
-<div class="shelf-actions">
 <button id="add" class="primary">＋ Adicionar PDF</button>
-<button id="switch-library" class="quiet">Trocar biblioteca</button>
-</div>
 </div>
 <p id="sync-status" role="status"></p>
 <div id="books"></div>
