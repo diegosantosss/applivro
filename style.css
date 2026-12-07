@@ -53,11 +53,112 @@ textarea{display:block;width:100%;margin:10px 0 14px;resize:vertical}
 #status{color:var(--paper)}
 #sync-status{font-size:.89rem;color:var(--paper);margin:0 0 12px}
 #sync-status:empty{display:none}
-#unlock{max-width:480px;margin:26px auto 0;border:1px solid var(--line);border-radius:16px;padding:clamp(16px,4vw,26px);background:var(--paper)}
-#unlock h2{margin-bottom:16px}
-#unlock-status{color:#743d30;margin:10px 0 0}
-#unlock-status:empty{display:none}
-#unlock label{display:block;margin-bottom:8px}
-#unlock div{display:flex;gap:8px;max-width:460px}
-#unlock input{flex:1;min-width:0}
+/* Public entrance */
+.welcome {
+  color: var(--paper);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(290px, 350px);
+  align-items: center;
+  column-gap: clamp(28px, 6vw, 82px);
+  row-gap: clamp(24px, 4vw, 50px);
+  padding-top: clamp(20px, 5vw, 62px);
+}
+.welcome-kicker {
+  color: #ead5a3;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+.welcome-intro h2 {
+  font-size: clamp(2.75rem, 6.4vw, 5rem);
+  line-height: .99;
+  letter-spacing: -.055em;
+  text-wrap: balance;
+}
+.welcome-intro em { display: block; color: #ead5a3; }
+.welcome-lead { max-width: 36ch; color: #f1ecd9; margin: 20px 0 0; line-height: 1.55; }
+#unlock {
+  align-self: center;
+  background: var(--paper);
+  color: #282820;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid #e2d1ab;
+  border-radius: 18px;
+  box-shadow: 0 18px 48px #1d221b42;
+}
+#unlock img { display: block; margin-bottom: 10px; border-radius: 12px; }
+#unlock h2 { margin-bottom: 16px; font-size: clamp(1.55rem, 3vw, 2rem); }
+#unlock label { display: block; margin-bottom: 7px; font-size: .87rem; }
+#unlock input { display: block; width: 100%; min-height: 44px; }
+#unlock .primary { display: flex; justify-content: space-between; width: 100%; margin-top: 10px; align-items: center; }
+#unlock .primary:hover { background: #485435; }
+#unlock-status { color: #743d30; margin: 10px 0 0; font-size: .85rem; }
+#unlock-status:empty { display: none; }
+.welcome-shelf { grid-column: 1 / -1; min-width: 0; }
+.welcome-shelf-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+.welcome-shelf-heading h2 { font-size: clamp(1.45rem, 3vw, 2.1rem); }
+.welcome-controls { display: flex; gap: 6px; }
+.welcome-controls button {
+  color: var(--paper);
+  border: 1px solid #f7f3e873;
+  background: #303820;
+  border-radius: 8px;
+  min-width: 44px;
+  padding: 0 10px;
+}
+.welcome-controls button:hover { background: #242b19; }
+.welcome-books {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(140px, 22%, 216px);
+  gap: 14px;
+  margin: 0;
+  padding: 3px 0 14px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-color: #d7bf89 #343c28;
+  list-style: none;
+}
+.welcome-books li {
+  scroll-snap-align: start;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: 164px;
+  gap: 20px;
+  padding: 20px 14px 18px 19px;
+  background: linear-gradient(90deg, #0004, transparent 10px), var(--cover);
+  color: var(--ink, #fff1d8);
+  border-radius: 4px 9px 9px 4px;
+  border: 1px solid #fffae64a;
+  border-left: 4px solid #0004;
+  box-shadow: inset 0 0 0 5px #fff2d710;
+}
+.welcome-books span { font: clamp(1.27rem, 2.4vw, 1.75rem)/1.08 Georgia, serif; }
+.welcome-books small { font-size: .7rem; line-height: 1.35; letter-spacing: .07em; text-transform: uppercase; }
+.cover-clay { --cover: #743a32; }
+.cover-sky { --cover: #304d64; }
+.cover-gold { --cover: #dbb87b; --ink: #352612; }
+.cover-plum { --cover: #554266; }
+.cover-moss { --cover: #333f2e; }
+.welcome-lines {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 32px;
+  padding: 14px 0;
+  border-top: 1px solid #f7f3e850;
+  color: #f1e1bd;
+  font: italic 1.06rem/1.4 Georgia, serif;
+}
+.welcome-lines p { flex: 1 1 260px; margin: 0; }
+@media (max-width: 700px) {
+  .welcome { grid-template-columns: minmax(0, 1fr); }
+  .welcome-intro h2 { font-size: clamp(2.55rem, 8vw, 3.6rem); }
+  .welcome-lead { margin-top: 12px; }
+}
 @media(max-width:560px){.top{padding:14px}main{padding:0 14px 20px}.hero{border-radius:16px}.shelf{align-items:flex-start;flex-direction:column}.card{align-items:flex-start;flex-direction:column}.card button{width:100%}}

@@ -13,6 +13,7 @@ const picker = el('file');
 const status = el('status');
 const notes = el('notes');
 const syncStatus = el('sync-status');
+const welcome = el('welcome');
 const unlockForm = el('unlock');
 const library = el('library');
 const signOut = el('sign-out');
@@ -134,7 +135,7 @@ function showLibrary() {
   cover.alt = name + ' atrás de um livro aberto. O olhar sereno de quem lê.';
   cover.src = src;
   el('library-heading').textContent = 'Biblioteca de ' + name;
-  unlockForm.hidden = true;
+  welcome.hidden = true;
   unlockStatus.textContent = '';
   library.hidden = false;
   signOut.hidden = false;
@@ -144,7 +145,7 @@ function lockLibrary(message) {
   signOut.hidden = true;
   library.hidden = true;
   el('books').replaceChildren();
-  unlockForm.hidden = false;
+  welcome.hidden = false;
   unlockStatus.textContent = message;
   ++opening;
   if (notes.open) notes.close();
@@ -249,6 +250,37 @@ async function syncBooks(refresh, ids) {
   if (problem) throw problem;
   syncStatus.textContent = 'Biblioteca sincronizada';
 }
+
+const welcomeBooks = el('welcome-books');
+const shelfMotion = el('shelf-motion');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let shelfPaused = false;
+
+function moveShelf(direction) {
+  const end = welcomeBooks.scrollWidth - welcomeBooks.clientWidth;
+  const position = welcomeBooks.scrollLeft;
+  const step = welcomeBooks.children[1].offsetLeft - welcomeBooks.children[0].offsetLeft;
+  let left = position + direction * step;
+  if (direction > 0 && position >= end - 1) left = 0;
+  if (direction < 0 && position <= 1) left = end;
+  welcomeBooks.scrollTo({ left, behavior: reducedMotion.matches ? 'instant' : 'smooth' });
+}
+
+el('shelf-prev').onclick = () => moveShelf(-1);
+el('shelf-next').onclick = () => moveShelf(1);
+shelfMotion.hidden = reducedMotion.matches;
+reducedMotion.addEventListener('change', () => {
+  shelfMotion.hidden = reducedMotion.matches;
+});
+shelfMotion.onclick = () => {
+  shelfPaused = !shelfPaused;
+  shelfMotion.textContent = shelfPaused ? 'Continuar' : 'Pausar';
+};
+window.setInterval(() => {
+  if (welcome.hidden || document.hidden || shelfPaused || reducedMotion.matches) return;
+  if (welcome.matches(':focus-within') || welcomeBooks.closest('.welcome-shelf').matches(':hover')) return;
+  moveShelf(1);
+}, 6200);
 
 unlockForm.onsubmit = async event => {
   event.preventDefault();

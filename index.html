@@ -31,12 +31,43 @@
 <main>
 <section id="home">
 <h1 class="sr-only">Sereno</h1>
-<form id="unlock" hidden>
-<h2>Entre na biblioteca</h2>
-<label for="library-password">Senha da biblioteca</label>
-<div><input id="library-password" type="password" autocomplete="current-password" autocapitalize="none" required maxlength="128"><button id="unlock-button" class="primary">Entrar</button></div>
-<p id="unlock-status" role="status"></p>
-</form>
+<section id="welcome" class="welcome" aria-labelledby="welcome-title" hidden>
+  <div class="welcome-intro">
+    <p class="welcome-kicker">Um convite à leitura</p>
+    <h2 id="welcome-title">O mundo se abre <em>a cada página.</em></h2>
+    <p class="welcome-lead">Volte à história que ficou aberta ou deixe a próxima surpreender você.</p>
+  </div>
+  <form id="unlock" aria-labelledby="unlock-title">
+    <img src="/sereno-icon-192.png" alt="" width="46" height="46">
+    <h2 id="unlock-title">Entre na biblioteca</h2>
+    <label for="library-password">Senha da biblioteca</label>
+    <input id="library-password" type="password" autocomplete="current-password" autocapitalize="none" required maxlength="128" aria-describedby="unlock-status">
+    <button id="unlock-button" class="primary">Entrar <span aria-hidden="true">→</span></button>
+    <p id="unlock-status" role="status"></p>
+  </form>
+  <section class="welcome-shelf" aria-labelledby="welcome-shelf-title">
+    <div class="welcome-shelf-heading">
+      <h2 id="welcome-shelf-title">Na estante</h2>
+      <div class="welcome-controls" aria-label="Controles da estante">
+        <button id="shelf-prev" type="button" aria-label="Livros anteriores">‹</button>
+        <button id="shelf-motion" type="button" hidden>Pausar</button>
+        <button id="shelf-next" type="button" aria-label="Próximos livros">›</button>
+      </div>
+    </div>
+    <ul id="welcome-books" class="welcome-books" tabindex="0" aria-label="Seleção literária">
+      <li class="cover-clay"><span>Dom Casmurro</span><small>Machado de Assis</small></li>
+      <li class="cover-sky"><span>O Pequeno Príncipe</span><small>Antoine de Saint-Exupéry</small></li>
+      <li class="cover-gold"><span>Capitães da Areia</span><small>Jorge Amado</small></li>
+      <li class="cover-plum"><span>A Hora da Estrela</span><small>Clarice Lispector</small></li>
+      <li class="cover-moss"><span>Orgulho e Preconceito</span><small>Jane Austen</small></li>
+      <li class="cover-clay"><span>Quarto de Despejo</span><small>Carolina Maria de Jesus</small></li>
+    </ul>
+  </section>
+  <div class="welcome-lines">
+    <p>“Tem história que termina no papel e continua na gente.”</p>
+    <p>“Às vezes, a melhor viagem começa no mesmo lugar de sempre.”</p>
+  </div>
+</section>
 <div id="library" hidden>
 <div class="hero"><img id="library-cover" alt=""></div>
 <div class="shelf">
