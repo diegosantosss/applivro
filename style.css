@@ -1,6 +1,16 @@
 :root{font-family:system-ui,sans-serif;color:#282820;background:#444c30;--olive:#444c30;--green:#303820;--paper:#f7f3e8;--line:#d9d0bb;--muted:#625d4d}
 *{box-sizing:border-box}
-body{margin:0}
+body{margin:0;isolation:isolate}
+#home::before{
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:url('/sereno-icon-512.png') right bottom / clamp(280px,55vw,640px) no-repeat;
+  opacity:.13;
+  mask-image:radial-gradient(ellipse at right bottom,#000 18%,transparent 66%);
+}
 [hidden]{display:none!important}
 button,input,textarea{font:inherit}
 button{cursor:pointer;min-height:44px}

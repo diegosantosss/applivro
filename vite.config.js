@@ -7,7 +7,7 @@ export default defineConfig({
     generateBundle(_, bundle) {
       const assets = Object.keys(bundle).filter(name => !name.endsWith('.html'));
       const version = createHash('sha256').update(assets.join(',')).digest('hex').slice(0, 12);
-      const files = ['/', '/manifest.webmanifest', '/icon-192.png', '/icon-512.png', ...assets.map(name => '/' + name)];
+      const files = ['/', '/manifest.webmanifest', '/sereno-icon-192.png', '/sereno-icon-512.png', ...assets.map(name => '/' + name)];
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
