@@ -1,0 +1,1 @@
+{"name":"applivro","private":true,"type":"module","scripts":{"dev":"vite","build":"vite build","preview":"vite preview"},"dependencies":{"pdfjs-dist":"5.4.624"},"devDependencies":{"vite":"7.2.2"}}
