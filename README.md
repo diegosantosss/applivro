@@ -1,4 +1,4 @@
-# Página da Edna
+# Sereno
 
 Biblioteca pessoal em português com leitor de PDF, retomada automática de página e uma nota editável por livro. A biblioteca, a última página e as notas são sincronizadas após entrar com a mesma senha no computador e no celular.
 
