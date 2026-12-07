@@ -16,10 +16,6 @@
 <main>
 <section id="home">
 <h1 class="sr-only">Sereno</h1>
-<div class="hero">
-<img src="/sereno-banner.webp" width="1774" height="887" alt="Edna atrás de um livro aberto. O olhar sereno de quem lê." fetchpriority="high">
-</div>
-
 <form id="unlock" hidden>
 <h2>Entre na biblioteca</h2>
 <label for="library-password">Senha da biblioteca</label>
@@ -27,7 +23,14 @@
 <p id="unlock-status" role="status"></p>
 </form>
 <div id="library" hidden>
-<div class="shelf"><h2>Meus livros</h2><button id="add" class="primary">＋ Adicionar PDF</button></div>
+<div class="hero"><img id="library-cover" alt=""></div>
+<div class="shelf">
+<h2 id="library-heading">Meus livros</h2>
+<div class="shelf-actions">
+<button id="add" class="primary">＋ Adicionar PDF</button>
+<button id="switch-library" class="quiet">Trocar biblioteca</button>
+</div>
+</div>
 <p id="sync-status" role="status"></p>
 <div id="books"></div>
 </div>

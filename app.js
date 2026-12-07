@@ -16,27 +16,37 @@ const syncStatus = el('sync-status');
 const unlockForm = el('unlock');
 const library = el('library');
 const unlockStatus = el('unlock-status');
-const offlineAccess = 'edna-offline-access';
+const offlineProfile = 'sereno-offline-profile';
+const covers = {
+  edna: { src: new URL('./sereno-banner.webp', import.meta.url).href, name: 'Edna', width: 1774, height: 887 },
+  laryssa: { src: new URL('./laryssa-banner.webp', import.meta.url).href, name: 'Laryssa', width: 1280, height: 640 },
+};
+let profile;
+let database;
+let leaving = false;
 let active;
 let renderTask;
 let renderId = 0;
 let opening = 0;
 let installPrompt;
 
-const db = new Promise((resolve, reject) => {
-  const request = indexedDB.open('pagina-da-edna', 1);
-  request.onupgradeneeded = () => {
-    request.result.createObjectStore('books', { keyPath: 'id' });
-    request.result.createObjectStore('files');
-  };
-  request.onsuccess = () => resolve(request.result);
-  request.onerror = () => reject(request.error);
-});
+function openDatabase(profile) {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(profile === 'edna' ? 'pagina-da-edna' : 'sereno-laryssa', 1);
+    request.onupgradeneeded = () => {
+      request.result.createObjectStore('books', { keyPath: 'id' });
+      request.result.createObjectStore('files');
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+}
 
 async function storage(mode, operation) {
-  const database = await db;
+  if (!profile) throw new Error('Entre na biblioteca.');
+  const db = await (database ??= openDatabase(profile));
   return new Promise((resolve, reject) => {
-    const transaction = database.transaction(['books', 'files'], mode);
+    const transaction = db.transaction(['books', 'files'], mode);
     const request = operation(transaction.objectStore('books'), transaction.objectStore('files'));
     transaction.oncomplete = () => resolve(request?.result);
     transaction.onabort = () => reject(transaction.error);
@@ -57,7 +67,8 @@ async function save(book) {
 }
 function report(message) { status.textContent = message; }
 
-const libraryUrl = (action, id) => '/api/library?action=' + action + (id ? '&id=' + id : '');
+const libraryUrl = (action, id) => '/api/library?action=' + action + '&client=profiles' +
+  (profile ? '&profile=' + profile : '') + (id ? '&id=' + id : '');
 
 async function libraryRequest(action, id, data) {
   const response = await fetch(libraryUrl(action, id), {
@@ -73,6 +84,9 @@ async function libraryRequest(action, id, data) {
     if (response.status === 401 && action === 'pdf') queueSync();
     const detail = await response.json().catch(() => ({}));
     throw Object.assign(new Error(detail.error || 'Não foi possível sincronizar.'), { status: response.status });
+  }
+  if (action === 'list') {
+    return { profile: response.headers.get('X-Sereno-Library'), books: await response.json() };
   }
   return action === 'pdf' ? response.blob() : response.json();
 }
@@ -95,7 +109,7 @@ async function publishBook(book, remote) {
     throw new Error('O PDF ficou neste aparelho. O limite por arquivo na nuvem é de 150 MB.');
   }
   try {
-    await upload('edna/pdf/' + book.id + '.pdf', file.slice(0, file.size, 'application/pdf'), {
+    await upload(profile + '/pdf/' + book.id + '.pdf', file.slice(0, file.size, 'application/pdf'), {
       access: 'private',
       handleUploadUrl: libraryUrl('upload', book.id),
       multipart: file.size > 10 * 1024 * 1024,
@@ -112,6 +126,13 @@ async function publishBook(book, remote) {
 }
 
 function showLibrary() {
+  const cover = el('library-cover');
+  const { src, name, width, height } = covers[profile];
+  cover.width = width;
+  cover.height = height;
+  cover.alt = name + ' atrás de um livro aberto. O olhar sereno de quem lê.';
+  cover.src = src;
+  el('library-heading').textContent = 'Biblioteca de ' + name;
   unlockForm.hidden = true;
   unlockStatus.textContent = '';
   library.hidden = false;
@@ -151,7 +172,7 @@ function queueSync(id) {
 }
 
 function runSync() {
-  if (syncing) return syncing;
+  if (syncing || leaving) return syncing;
   if (!refreshPending && !pendingBooks.size) return;
   const refresh = refreshPending;
   const ids = [...pendingBooks];
@@ -159,7 +180,7 @@ function runSync() {
   pendingBooks.clear();
   syncing = syncBooks(refresh, ids).catch(error => {
     if (error.status === 401) {
-      localStorage.removeItem(offlineAccess);
+      if (!profile || localStorage.getItem(offlineProfile) === profile) localStorage.removeItem(offlineProfile);
       lockLibrary('Use a mesma senha nos dois aparelhos.');
     } else if (library.hidden) {
       lockLibrary(navigator.onLine
@@ -178,11 +199,31 @@ function runSync() {
 }
 
 async function syncBooks(refresh, ids) {
+  let registered = null;
+  if (refresh || !profile) {
+    const remote = await libraryRequest('list');
+    if (!Object.hasOwn(covers, remote.profile)) throw new Error('Atualize o Sereno para abrir sua biblioteca.');
+    localStorage.setItem(offlineProfile, remote.profile);
+    if (profile && profile !== remote.profile) {
+      leaving = true;
+      lockLibrary('Abrindo a biblioteca…');
+      location.reload();
+      return;
+    }
+    profile = remote.profile;
+    registered = remote.books;
+  }
   const local = await storage('readonly', books => books.getAll());
-  const registered = refresh || local.some(book => ids.includes(book.id) && !book.cloud)
-    ? await libraryRequest('list') : null;
+  if (!registered && local.some(book => ids.includes(book.id) && !book.cloud)) {
+    const remote = await libraryRequest('list');
+    if (remote.profile !== profile) {
+      queueSync();
+      return;
+    }
+    registered = remote.books;
+  }
+  if (leaving) return;
   const remote = new Map((registered ?? []).map(book => [book.id, book]));
-  localStorage.setItem(offlineAccess, '1');
   showLibrary();
   syncStatus.textContent = 'Sincronizando…';
   let problem;
@@ -211,14 +252,37 @@ unlockForm.onsubmit = async event => {
   const button = el('unlock-button');
   button.disabled = true;
   try {
-    await libraryRequest('login', null, { password: el('library-password').value.trim() });
+    const result = await libraryRequest('login', null, { password: el('library-password').value.trim() });
     unlockForm.reset();
+    if (Object.hasOwn(covers, result.profile) && profile !== result.profile) {
+      localStorage.setItem(offlineProfile, result.profile);
+      location.reload();
+      return;
+    }
     unlockStatus.textContent = 'Abrindo a biblioteca…';
     queueSync();
   } catch (error) {
     unlockStatus.textContent = error.message;
   } finally {
     button.disabled = false;
+  }
+};
+
+el('switch-library').onclick = async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  leaving = true;
+  try {
+    await syncing;
+    await libraryRequest('logout', null, {});
+    localStorage.removeItem(offlineProfile);
+    localStorage.removeItem('edna-offline-access');
+    lockLibrary('');
+    location.reload();
+  } catch {
+    leaving = false;
+    button.disabled = false;
+    syncStatus.textContent = 'Conecte-se à internet para trocar de biblioteca.';
   }
 };
 
@@ -437,11 +501,20 @@ el('install').onclick = async () => {
 };
 if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) el('install').hidden = true;
 if ('serviceWorker' in navigator && import.meta.env.PROD) navigator.serviceWorker.register('/sw.js').catch(() => {});
-if (!navigator.onLine && localStorage.getItem(offlineAccess)) {
+const remembered = localStorage.getItem(offlineProfile);
+if (!navigator.onLine && Object.hasOwn(covers, remembered)) {
+  profile = remembered;
   showLibrary();
   listBooks().catch(() => report('Não foi possível abrir o armazenamento deste navegador.'));
 }
 queueSync();
+window.addEventListener('storage', event => {
+  if (event.key === offlineProfile && profile && event.newValue !== profile) {
+    leaving = true;
+    lockLibrary('Abrindo a biblioteca…');
+    location.reload();
+  }
+});
 window.addEventListener('online', () => queueSync());
 window.addEventListener('focus', () => queueSync());
 document.addEventListener('visibilitychange', () => {
